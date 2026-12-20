@@ -7,9 +7,9 @@
  *  4. 魚拓 HTML・JSON と合わせて ZIP にまとめ、保存する
  * すべてブラウザ内で完結し、独自サーバーは使わない。
  */
-import { extractStatusId, toArchiveData } from './fx.js';
-import { planArchive, buildHtml } from './archive.js';
-import { createZip } from './zip.js';
+import { extractStatusId, toArchiveData } from './fx.js?v=5';
+import { planArchive, buildHtml } from './archive.js?v=5';
+import { createZip } from './zip.js?v=5';
 
 const API_BASE = 'https://api.fxtwitter.com/2/status/';
 const HISTORY_KEY = 'xsaveWebHistory';
@@ -230,6 +230,10 @@ async function run(input) {
 
 /** 画面の初期化 */
 function init() {
+  // 想定外のエラーも画面に表示する（iPhone ではコンソールが見えないため）
+  window.addEventListener('error', (e) => setStatus(`エラー: ${e.message}`, 'ng'));
+  window.addEventListener('unhandledrejection', (e) => setStatus(`エラー: ${e.reason?.message || e.reason}`, 'ng'));
+
   // 保存ボタン: 入力欄が空ならクリップボードの URL を使う
   $('saveBtn').addEventListener('click', async () => {
     let input = $('url').value.trim();
