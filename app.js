@@ -7,9 +7,9 @@
  *  4. 魚拓 HTML・JSON と合わせて ZIP にまとめ、保存する
  * すべてブラウザ内で完結し、独自サーバーは使わない。
  */
-import { extractStatusId, toArchiveData } from './fx.js?v=6';
-import { planArchive, buildHtml } from './archive.js?v=6';
-import { createZip } from './zip.js?v=6';
+import { extractStatusId, toArchiveData } from './fx.js?v=7';
+import { planArchive, buildHtml, titleToFileName } from './archive.js?v=7';
+import { createZip } from './zip.js?v=7';
 
 const API_BASE = 'https://api.fxtwitter.com/2/status/';
 const HISTORY_KEY = 'xsaveWebHistory';
@@ -70,7 +70,8 @@ export async function archivePost(input, progress = () => {}, options = {}) {
 
   // 2. 保存計画（フォルダ名・ファイル名）を作成
   const { folder, jobs } = planArchive(data);
-  const root = folder.replace(/^Xsave\//, ''); // ZIP 内のフォルダ名
+  // 保存ファイル名（ZIP 内のフォルダ名も同じ）。記事は記事タイトル、通常のポストは「ユーザー名_ID_取得日時」
+  const root = titleToFileName(data.focal.article?.title) || folder.replace(/^Xsave\//, '');
   const files = [];       // ZIP に入れるファイル
   const inlineSrc = {};   // 魚拓 HTML に埋め込むメディア（パス → data URL）
   const failed = [];

@@ -27,6 +27,21 @@ export function sanitizeName(s) {
   return String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^\.+/, '').slice(0, 60) || 'unknown';
 }
 
+/**
+ * 記事タイトルをファイル名に使える形に整える
+ * Windows / iPhone で使えない記号を全角に置き換え、長すぎる場合は切り詰める
+ */
+export function titleToFileName(title) {
+  const map = { '\\': '＼', '/': '／', ':': '：', '*': '＊', '?': '？', '"': '”', '<': '＜', '>': '＞', '|': '｜' };
+  const name = String(title || '')
+    .replace(/[\\/:*?"<>|]/g, (c) => map[c])
+    .replace(/[\u0000-\u001f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+|\.+$/g, '');
+  return [...name].slice(0, 80).join('');
+}
+
 /** 日時を「YYYYMMDD-HHMMSS」（日本時間）に整形 */
 export function stamp(iso) {
   const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000); // JST = UTC+9
@@ -265,7 +280,9 @@ function tweetCard(t, role) {
 export function buildHtml(data, meta = {}) {
   resolveSrc = meta.resolveSrc || ((path) => path);
   const f = data.focal;
-  const title = `${f.author?.name || ''}（@${f.author?.screenName || ''}）のポスト - Xsave 魚拓`;
+  const title = f.article?.title
+    ? `${f.article.title} - ${f.author?.name || ''}（@${f.author?.screenName || ''}）`
+    : `${f.author?.name || ''}（@${f.author?.screenName || ''}）のポスト - Xsave 魚拓`;
   const section = (label, list, role) =>
     list && list.length ? `<h2>${label}</h2>${list.map((t) => tweetCard(t, role)).join('')}` : '';
 
@@ -280,6 +297,8 @@ export function buildHtml(data, meta = {}) {
   .wrap { max-width: 680px; margin: 0 auto; padding: 24px 16px 64px; }
   .banner { background:#0f1419; color:#fff; border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:13px; line-height:1.8; }
   .banner b { font-size:16px; }
+  .banner.bottom { margin:28px 0 0; }
+  .banner .hash { color:#aab8c2; margin-top:6px; }
   .banner a { color:#8ecdf8; word-break:break-all; }
   h2 { font-size:14px; color:#536471; margin:28px 0 8px; }
   .tweet { background:#fff; border:1px solid #e1e8ed; border-radius:12px; padding:16px; margin-bottom:12px; }
@@ -322,19 +341,20 @@ export function buildHtml(data, meta = {}) {
 </head>
 <body>
 <div class="wrap">
-  <div class="banner">
+  ${meta.failed && meta.failed.length ? `<div class="warn">一部ファイルの保存に失敗しました: ${meta.failed.map(escapeHtml).join(', ')}</div>` : ''}
+  ${section('スレッドの前のポスト', data.parents, 'parent')}
+  ${(data.parents && data.parents.length) || (data.replies && data.replies.length) ? '<h2>保存対象のポスト</h2>' : ''}
+  ${tweetCard(f, 'focal')}
+  ${section('表示されていた返信', data.replies, 'reply')}
+  ${meta.hasScreenshot ? '<h2>取得時の画面キャプチャ</h2><div class="shot"><a href="screenshot.png" target="_blank"><img src="screenshot.png" alt="画面キャプチャ"></a></div>' : ''}
+  <!-- 魚拓情報（取得元・取得日時・改ざん検知用ハッシュ）はページの最下部に表示 -->
+  <div class="banner bottom">
     <b>Xsave 魚拓</b><br>
     元URL: <a href="${escapeHtml(data.pageUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(data.pageUrl)}</a><br>
     取得日時: ${escapeHtml(formatJst(data.capturedAt))}<br>
     取得方法: ${escapeHtml(meta.method || (data.apiCaptured ? 'X画面の通信データ（API応答）から取得' : '画面表示（DOM）から取得 ※動画本体・反応数は取得できない場合があります'))}
+    ${meta.jsonSha256 ? `<div class="hash">${meta.embedJson ? '埋め込みデータ（id="xsave-data"）' : 'post.json'} の SHA-256: ${escapeHtml(meta.jsonSha256)}</div>` : ''}
   </div>
-  ${meta.failed && meta.failed.length ? `<div class="warn">一部ファイルの保存に失敗しました: ${meta.failed.map(escapeHtml).join(', ')}</div>` : ''}
-  ${section('スレッドの前のポスト', data.parents, 'parent')}
-  <h2>保存対象のポスト</h2>
-  ${tweetCard(f, 'focal')}
-  ${section('表示されていた返信', data.replies, 'reply')}
-  ${meta.hasScreenshot ? '<h2>取得時の画面キャプチャ</h2><div class="shot"><a href="screenshot.png" target="_blank"><img src="screenshot.png" alt="画面キャプチャ"></a></div>' : ''}
-  ${meta.jsonSha256 ? `<h2>改ざん検知用ハッシュ</h2><div class="hash">${meta.embedJson ? '埋め込みデータ（id="xsave-data"）' : 'post.json'} の SHA-256: ${escapeHtml(meta.jsonSha256)}</div>` : ''}
 </div>
 ${meta.embedJson ? `<script type="application/json" id="xsave-data">${String(meta.embedJson).replace(/</g, '\\u003c')}</script>` : ''}
 </body>
