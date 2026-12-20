@@ -7,9 +7,9 @@
  *  4. 魚拓 HTML・JSON と合わせて ZIP にまとめ、保存する
  * すべてブラウザ内で完結し、独自サーバーは使わない。
  */
-import { extractStatusId, toArchiveData } from './fx.js?v=5';
-import { planArchive, buildHtml } from './archive.js?v=5';
-import { createZip } from './zip.js?v=5';
+import { extractStatusId, toArchiveData } from './fx.js?v=6';
+import { planArchive, buildHtml } from './archive.js?v=6';
+import { createZip } from './zip.js?v=6';
 
 const API_BASE = 'https://api.fxtwitter.com/2/status/';
 const HISTORY_KEY = 'xsaveWebHistory';
@@ -55,7 +55,13 @@ export async function archivePost(input, progress = () => {}, options = {}) {
 
   // 1. ポスト情報の取得
   progress('ポスト情報を取得しています...');
-  const res = await fetch(API_BASE + id, { referrerPolicy: 'no-referrer' });
+  let res;
+  try {
+    res = await fetch(API_BASE + id, { referrerPolicy: 'no-referrer' });
+  } catch (e) {
+    // 通信自体の失敗（iPhone では "Load failed"）。広告ブロック等で接続先が遮断されている可能性が高い
+    throw new Error(`取得サービス（api.fxtwitter.com）に接続できませんでした（${e.message}）。広告ブロックなどのコンテンツブロッカーや、iCloudプライベートリレーを一時的にオフにして再度お試しください。`);
+  }
   const json = await res.json().catch(() => null);
   if (!json?.status?.id) {
     throw new Error('ポストを取得できませんでした。鍵アカウント・削除済みのポストか、取得サービスが一時的に利用できない可能性があります。');
