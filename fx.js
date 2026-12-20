@@ -64,12 +64,13 @@ export function convertArticle(a) {
   const coverIndex = a.cover_media?.media_id ? addPhoto(a.cover_media.media_id) : null;
 
   const blocks = a.content.blocks.map((b) => {
-    const out = { type: b.type || 'unstyled', text: b.text || '', styles: [], links: [], images: [] };
+    const out = { type: b.type || 'unstyled', text: b.text || '', styles: [], links: [], images: [], divider: false };
     for (const r of b.inlineStyleRanges || []) out.styles.push({ offset: r.offset, length: r.length, style: r.style });
     for (const r of b.entityRanges || []) {
       const ent = entities[String(r.key)];
       if (!ent) continue;
       if (ent.type === 'LINK' && ent.data?.url) out.links.push({ offset: r.offset, length: r.length, url: ent.data.url });
+      if (ent.type === 'DIVIDER') out.divider = true; // 区切り線
       if (ent.type === 'MEDIA') {
         for (const item of ent.data?.mediaItems || []) {
           const idx = addPhoto(item.mediaId);

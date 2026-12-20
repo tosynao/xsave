@@ -130,9 +130,16 @@ function setStatus(text, kind = '') {
   $('status').className = `status ${kind}`;
 }
 
-/** ファイルをダウンロード（PC・iPhone Safari 共通） */
+/** iPhone / iPad かどうか（iPadOS は Mac として名乗るためタッチ対応で判定） */
+const IS_IOS = typeof navigator !== 'undefined' &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+
+/**
+ * ファイルをダウンロード
+ * HTML を text/html のまま渡すとブラウザが表示してしまうことがあるため、保存用の形式に変えて渡す
+ */
 function downloadBlob(blob, name) {
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -200,16 +207,20 @@ async function run(input) {
     });
     renderHistory();
     const mb = (r.file.size / 1024 / 1024).toFixed(1);
+    const next = IS_IOS
+      ? '下の「ファイルに保存」を押し、表示されたメニューから「"ファイル"に保存」を選んでください。'
+      : '保存が始まらない場合は下のボタンを押してください。';
     setStatus(r.failed.length
-      ? `作成しました（${mb}MB）。ただし ${r.failed.length} 件のファイルを取得できませんでした。`
-      : `作成しました（${mb}MB）。保存が始まらない場合は下のボタンを押してください。`, r.failed.length ? 'warn' : 'ok');
+      ? `作成しました（${mb}MB）。ただし ${r.failed.length} 件のファイルを取得できませんでした。${next}`
+      : `作成しました（${mb}MB）。${next}`, r.failed.length ? 'warn' : 'ok');
     // 魚拓のプレビュー表示（動画を埋め込んだ大きな HTML は表示が重いため省略）
     if (r.html.length < 30 * 1024 * 1024) $('preview').srcdoc = r.html;
     $('preview').hidden = false;
     $('after').hidden = false;
     $('photosBtn').hidden = !(r.mediaFiles.length && navigator.canShare?.({ files: r.mediaFiles }));
-    // 自動で保存を開始
-    downloadBlob(r.file, r.fileName);
+    // PC では自動で保存を開始。iPhone ではボタン操作（共有シート）で保存する
+    if (!IS_IOS) downloadBlob(r.file, r.fileName);
+    else $('shareBtn').focus();
   } catch (e) {
     setStatus(e.message || String(e), 'ng');
   } finally {
@@ -238,9 +249,17 @@ function init() {
 
   // 保存後のボタン
   $('zipBtn').addEventListener('click', () => lastResult && downloadBlob(lastResult.file, lastResult.fileName));
+  // iPhone では主ボタンとして目立たせる
+  if (IS_IOS) {
+    $('shareBtn').textContent = 'ファイルに保存';
+    $('shareBtn').classList.add('primary');
+    $('after').prepend($('shareBtn'));
+  }
   $('shareBtn').addEventListener('click', async () => {
     if (!lastResult) return;
-    const file = new File([lastResult.file], lastResult.fileName, { type: lastResult.file.type });
+    // iOS の共有シートは text/html だと「ファイルに保存」が出ないことがあるため、汎用形式で渡す
+    const type = lastResult.format === 'zip' ? 'application/zip' : 'application/octet-stream';
+    const file = new File([lastResult.file], lastResult.fileName, { type });
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch (_) { /* キャンセル時は何もしない */ }
     } else {

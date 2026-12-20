@@ -177,6 +177,7 @@ function renderArticleBody(t) {
       if (!openList) { html += `<${lt}>`; openList = lt; }
       html += `<li>${renderInline(b)}</li>`;
     } else if (b.type === 'atomic') {
+      if (b.divider) html += '<hr>';
       html += (b.images || []).map((idx) => articleImage(t, idx)).join('');
     } else if (tags[b.type]) {
       html += `<${tags[b.type]}>${renderInline(b)}</${tags[b.type]}>`;
@@ -315,6 +316,7 @@ export function buildHtml(data, meta = {}) {
   .art-body figure { margin:1em 0; }
   .art-body figure img { width:100%; border-radius:8px; display:block; }
   .art-body a { color:#1d9bf0; }
+  .art-body hr { border:none; border-top:1px solid #cfd9de; margin:2em 0; }
   .warn { background:#fff4e5; border:1px solid #ffc46b; border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:12px; }
 </style>
 </head>
