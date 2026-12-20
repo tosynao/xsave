@@ -301,12 +301,13 @@ export function buildHtml(data, meta = {}) {
   .hash { font-family:Consolas, monospace; font-size:11px; color:#536471; word-break:break-all; }
   .tweet.article { padding:0 0 16px; overflow:hidden; }
   .tweet.article > *:not(.cover) { margin-left:20px; margin-right:20px; }
+  .cover figure { margin:0; }
   .cover img { width:100%; display:block; }
   .art-title { font-size:26px; line-height:1.4; margin:20px 20px 14px; }
   .tweet.article header { margin-bottom:8px; }
   .art-body { font-size:16px; line-height:1.9; margin-top:16px; }
   .art-body p { margin:0 0 1.1em; }
-  .art-body h2 { font-size:22px; margin:1.6em 0 .6em; }
+  .art-body h2 { font-size:22px; margin:1.6em 0 .6em; color:#0f1419; }
   .art-body h3 { font-size:18px; margin:1.4em 0 .5em; }
   .art-body h4 { font-size:16px; margin:1.2em 0 .4em; }
   .art-body blockquote { margin:0 0 1.1em; padding:4px 0 4px 14px; border-left:4px solid #cfd9de; color:#333; }
