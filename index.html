@@ -24,6 +24,8 @@
   input[type=url] { flex:1; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:10px; min-width:0; }
   button { font:inherit; border:none; border-radius:999px; cursor:pointer; }
   #clearBtn { background:#eff3f4; padding:0 14px; border-radius:10px; }
+  .formats { display:flex; gap:16px; margin-top:12px; font-size:14px; flex-wrap:wrap; }
+  .formats label { display:flex; align-items:center; gap:6px; cursor:pointer; }
   #saveBtn { width:100%; margin-top:12px; padding:16px; font-size:18px; font-weight:700; background:var(--fg); color:#fff; }
   #saveBtn:disabled { background:#a0a8ae; }
   .hint { color:var(--sub); font-size:12px; margin:8px 0 0; line-height:1.6; }
@@ -51,7 +53,7 @@
 <body>
 <main>
   <h1>Xsave</h1>
-  <p class="lead">Xのポストのテキスト・画像・動画を、魚拓としてまとめて保存します。</p>
+  <p class="lead">Xのポストや記事のテキスト・画像・動画を、魚拓としてまとめて保存します。</p>
 
   <!-- 保存操作 -->
   <section class="card">
@@ -59,11 +61,16 @@
       <input type="url" id="url" placeholder="ポストのURL（空欄ならコピー中のURLを使用）" autocomplete="off" inputmode="url">
       <button id="clearBtn" type="button" aria-label="入力を消す">消去</button>
     </div>
+    <!-- 保存形式の選択 -->
+    <div class="formats" role="radiogroup" aria-label="保存形式">
+      <label><input type="radio" name="format" value="html" checked> 1つのHTML（おすすめ）</label>
+      <label><input type="radio" name="format" value="zip"> ZIP（ファイル分割）</label>
+    </div>
     <button id="saveBtn" type="button">コピーしたポストを保存</button>
     <p class="hint">Xでポストの共有ボタンから「リンクをコピー」し、このボタンを押してください。iPhoneでは「ペースト」の確認が出たらタップします。</p>
     <div id="status" class="status" role="status" aria-live="polite"></div>
     <div id="after" hidden>
-      <button id="zipBtn" type="button">ZIPをもう一度保存</button>
+      <button id="zipBtn" type="button">もう一度保存</button>
       <button id="shareBtn" type="button">共有・ファイルに保存</button>
       <button id="photosBtn" type="button" hidden>画像・動画を写真Appへ</button>
     </div>
@@ -84,7 +91,7 @@
         <li>Safariでこのページを開き、共有ボタンから「ホーム画面に追加」を選びます。</li>
         <li>Xアプリでポストの共有ボタンから「リンクをコピー」します。</li>
         <li>ホーム画面の「Xsave」を開き、「コピーしたポストを保存」を押します。</li>
-        <li>ダウンロードの確認が出たら「ダウンロード」を押します。ZIPはファイルApp の「ダウンロード」に保存され、タップすると展開できます。</li>
+        <li>ダウンロードの確認が出たら「ダウンロード」を押します。ファイルApp の「ダウンロード」に保存されます。</li>
       </ol>
     </details>
     <details>
@@ -94,7 +101,8 @@
     </details>
     <details>
       <summary>保存される内容と注意事項</summary>
-      <p>ZIPの中身: index.html（魚拓ページ。画像は埋め込み済み）、post.json（全データとSHA-256ハッシュの元データ）、media フォルダ（原寸画像・最高画質の動画・投稿者アイコン）。</p>
+      <p>1つのHTML: 魚拓ページに原寸画像・動画・取得データをすべて埋め込んだ1ファイルです。ダブルクリック（iPhoneはタップ）するだけで、どこでも同じ表示で開けます。動画付きのポストはファイルが大きくなります（元の動画の約1.4倍）。</p>
+      <p>ZIP: index.html（魚拓ページ）、post.json（全データ）、media フォルダ（画像・動画の実ファイル）に分けて保存します。動画を別ファイルとして使いたい場合に便利です。</p>
       <p>ポスト情報はオープンソースの公開サービス FxTwitter（api.fxtwitter.com）経由で取得します。送信されるのはポストIDのみで、Xのログイン情報は使いません。鍵アカウントや削除済みのポストは保存できません。保存したコンテンツの権利は投稿者にあります。</p>
     </details>
   </section>

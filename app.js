@@ -14,11 +14,14 @@ import { createZip } from './zip.js';
 const API_BASE = 'https://api.fxtwitter.com/2/status/';
 const HISTORY_KEY = 'xsaveWebHistory';
 
-/** バイト列 → data URL（魚拓 HTML への画像埋め込み用） */
+/** バイト列 → data URL（魚拓 HTML への画像・動画埋め込み用。大きなファイルでも高速な FileReader を使用） */
 function bytesToDataUrl(bytes, mime) {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return `data:${mime};base64,${btoa(bin)}`;
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([bytes], { type: mime }));
+  });
 }
 
 /** 拡張子から MIME タイプを推定 */
@@ -41,8 +44,12 @@ async function fetchBytes(url) {
  * ポストを取得して ZIP を作る
  * @param {string} input ポストの URL
  * @param {(msg:string)=>void} progress 進捗表示用のコールバック
+ * @param {{format?:'html'|'zip'}} options
+ *   html: 画像・動画・取得データをすべて埋め込んだ HTML 1 ファイル（既定）
+ *   zip : 魚拓 HTML・post.json・media フォルダをまとめた ZIP
  */
-export async function archivePost(input, progress = () => {}) {
+export async function archivePost(input, progress = () => {}, options = {}) {
+  const format = options.format === 'zip' ? 'zip' : 'html';
   const id = extractStatusId(input);
   if (!id) throw new Error('XのポストのURLが見つかりません。ポストの「リンクをコピー」で取得したURLを使ってください。');
 
@@ -59,7 +66,7 @@ export async function archivePost(input, progress = () => {}) {
   const { folder, jobs } = planArchive(data);
   const root = folder.replace(/^Xsave\//, ''); // ZIP 内のフォルダ名
   const files = [];       // ZIP に入れるファイル
-  const inlineSrc = {};   // 魚拓 HTML に埋め込む画像（パス → data URL）
+  const inlineSrc = {};   // 魚拓 HTML に埋め込むメディア（パス → data URL）
   const failed = [];
   const mediaForPhotos = []; // 写真App 保存用（画像・動画の File）
 
@@ -69,10 +76,10 @@ export async function archivePost(input, progress = () => {}) {
     progress(`画像・動画を取得しています（${i + 1}/${jobs.length}）...`);
     try {
       const bytes = await fetchBytes(job.url);
-      files.push({ path: `${root}/${job.path}`, data: bytes });
       const mime = mimeOf(job.path);
-      // 画像は HTML に埋め込む（動画はサイズが大きいため相対パスで参照）
-      if (mime.startsWith('image/')) inlineSrc[job.path] = bytesToDataUrl(bytes, mime);
+      if (format === 'zip') files.push({ path: `${root}/${job.path}`, data: bytes });
+      // 画像は常に HTML に埋め込む。動画は 1 ファイル形式のときだけ埋め込む（ZIP では media フォルダを参照）
+      if (mime.startsWith('image/') || format === 'html') inlineSrc[job.path] = await bytesToDataUrl(bytes, mime);
       if (job.kind === 'photo' || job.kind === 'video' || job.kind === 'gif') {
         mediaForPhotos.push(new File([bytes], job.path.split('/').pop(), { type: mime }));
       }
@@ -91,16 +98,24 @@ export async function archivePost(input, progress = () => {}) {
     failed,
     method: 'Xsave Web版（FxTwitter API 経由で取得）',
     resolveSrc: (path) => inlineSrc[path] || path,
+    embedJson: format === 'html' ? jsonText : null,
   });
-  files.push({ path: `${root}/post.json`, data: new TextEncoder().encode(jsonText) });
-  files.push({ path: `${root}/index.html`, data: new TextEncoder().encode(html) });
 
-  // 5. ZIP にまとめる
-  progress('ZIPファイルを作成しています...');
-  const zip = createZip(files);
-  const zipName = `${root}.zip`;
+  // 5. 保存するファイルを作成
+  let file;
+  let fileName;
+  if (format === 'html') {
+    file = new Blob([html], { type: 'text/html' });
+    fileName = `${root}.html`;
+  } else {
+    progress('ZIPファイルを作成しています...');
+    files.push({ path: `${root}/post.json`, data: new TextEncoder().encode(jsonText) });
+    files.push({ path: `${root}/index.html`, data: new TextEncoder().encode(html) });
+    file = createZip(files);
+    fileName = `${root}.zip`;
+  }
 
-  return { zip, zipName, html, data, failed, mediaFiles: mediaForPhotos, root };
+  return { file, fileName, format, html, data, failed, mediaFiles: mediaForPhotos, root };
 }
 
 /* ------------------------------------------------------------------
@@ -125,6 +140,11 @@ function downloadBlob(blob, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** 選択中の保存形式（html / zip）。選択はこの端末に記憶する */
+function currentFormat() {
+  return document.querySelector('input[name="format"]:checked')?.value === 'zip' ? 'zip' : 'html';
 }
 
 /** 保存履歴（この端末のブラウザ内にのみ記録） */
@@ -169,7 +189,7 @@ async function run(input) {
   $('after').hidden = true;
   $('preview').hidden = true;
   try {
-    const r = await archivePost(input, (m) => setStatus(m, 'busy'));
+    const r = await archivePost(input, (m) => setStatus(m, 'busy'), { format: currentFormat() });
     lastResult = r;
     addHistory({
       savedAt: new Date().toISOString(),
@@ -179,17 +199,17 @@ async function run(input) {
       mediaCount: r.mediaFiles.length,
     });
     renderHistory();
-    const mb = (r.zip.size / 1024 / 1024).toFixed(1);
+    const mb = (r.file.size / 1024 / 1024).toFixed(1);
     setStatus(r.failed.length
       ? `作成しました（${mb}MB）。ただし ${r.failed.length} 件のファイルを取得できませんでした。`
       : `作成しました（${mb}MB）。保存が始まらない場合は下のボタンを押してください。`, r.failed.length ? 'warn' : 'ok');
-    // 魚拓のプレビュー表示
-    $('preview').srcdoc = r.html;
+    // 魚拓のプレビュー表示（動画を埋め込んだ大きな HTML は表示が重いため省略）
+    if (r.html.length < 30 * 1024 * 1024) $('preview').srcdoc = r.html;
     $('preview').hidden = false;
     $('after').hidden = false;
     $('photosBtn').hidden = !(r.mediaFiles.length && navigator.canShare?.({ files: r.mediaFiles }));
-    // 自動で ZIP の保存を開始
-    downloadBlob(r.zip, r.zipName);
+    // 自動で保存を開始
+    downloadBlob(r.file, r.fileName);
   } catch (e) {
     setStatus(e.message || String(e), 'ng');
   } finally {
@@ -217,14 +237,14 @@ function init() {
   $('clearBtn').addEventListener('click', () => { $('url').value = ''; $('url').focus(); });
 
   // 保存後のボタン
-  $('zipBtn').addEventListener('click', () => lastResult && downloadBlob(lastResult.zip, lastResult.zipName));
+  $('zipBtn').addEventListener('click', () => lastResult && downloadBlob(lastResult.file, lastResult.fileName));
   $('shareBtn').addEventListener('click', async () => {
     if (!lastResult) return;
-    const file = new File([lastResult.zip], lastResult.zipName, { type: 'application/zip' });
+    const file = new File([lastResult.file], lastResult.fileName, { type: lastResult.file.type });
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch (_) { /* キャンセル時は何もしない */ }
     } else {
-      downloadBlob(lastResult.zip, lastResult.zipName);
+      downloadBlob(lastResult.file, lastResult.fileName);
     }
   });
   $('photosBtn').addEventListener('click', async () => {
@@ -235,6 +255,12 @@ function init() {
   // ブックマークレット（PC で X を見ながら 1 クリック保存）
   const appUrl = location.href.split(/[?#]/)[0];
   $('bookmarklet').href = `javascript:location.href='${appUrl}?url='+encodeURIComponent(location.href)`;
+
+  // 保存形式の選択を復元・記憶
+  const savedFormat = localStorage.getItem('xsaveFormat');
+  if (savedFormat === 'zip') document.querySelector('input[name="format"][value="zip"]').checked = true;
+  document.querySelectorAll('input[name="format"]').forEach((el) =>
+    el.addEventListener('change', () => localStorage.setItem('xsaveFormat', currentFormat())));
 
   renderHistory();
 

@@ -161,7 +161,7 @@ function articleImage(t, idx) {
   const m = t.media?.[(t.article.mediaOffset || 0) + idx];
   if (!m) return '';
   const href = m.localPath || m.url;
-  return `<figure><a href="${escapeHtml(href)}" target="_blank"><img src="${escapeHtml(resolveSrc(href))}" alt=""></a></figure>`;
+  return `<figure><a href="${escapeHtml(resolveSrc(href))}" target="_blank"><img src="${escapeHtml(resolveSrc(href))}" alt=""></a></figure>`;
 }
 
 /** 記事本文（見出し・段落・引用・箇条書き・画像）の HTML */
@@ -221,11 +221,11 @@ function tweetCard(t, role) {
   const media = (t.media || []).filter((m) => !m.inArticle).map((m) => {
     if (m.type === 'photo') {
       const href = m.localPath || m.url;
-      return `<a href="${escapeHtml(href)}" target="_blank"><img src="${escapeHtml(resolveSrc(href))}" alt="${escapeHtml(m.alt)}"></a>`;
+      return `<a href="${escapeHtml(resolveSrc(href))}" target="_blank"><img src="${escapeHtml(resolveSrc(href))}" alt="${escapeHtml(m.alt)}"></a>`;
     }
     if (m.localPath) {
       const loop = m.type === 'gif' ? ' loop autoplay muted' : '';
-      return `<video controls preload="metadata"${loop} src="${escapeHtml(m.localPath)}" poster="${escapeHtml(m.posterPath ? resolveSrc(m.posterPath) : '')}"></video>`;
+      return `<video controls preload="metadata"${loop} src="${escapeHtml(resolveSrc(m.localPath))}" poster="${escapeHtml(m.posterPath ? resolveSrc(m.posterPath) : '')}"></video>`;
     }
     // 動画本体を取得できなかった場合はサムネイルと注記を表示
     return `<div class="novideo">${m.posterPath ? `<img src="${escapeHtml(resolveSrc(m.posterPath))}" alt="">` : ''}<p>動画本体を取得できませんでした（サムネイルのみ保存）</p></div>`;
@@ -256,9 +256,10 @@ function tweetCard(t, role) {
 /**
  * 魚拓 HTML を生成
  * @param {object} data content.js が収集したデータ（planArchive 済み）
- * @param {{jsonSha256?:string, hasScreenshot?:boolean, failed?:string[], resolveSrc?:Function, method?:string}} meta
+ * @param {{jsonSha256?:string, hasScreenshot?:boolean, failed?:string[], resolveSrc?:Function, method?:string, embedJson?:string}} meta
  *   resolveSrc: 画像パスを HTML 内の src に変換する関数（省略時は相対パスのまま）
  *   method: 取得方法の表示文言（省略時は API/DOM から自動判定）
+ *   embedJson: 指定時は取得データ（JSON 文字列）を HTML 内に埋め込む（1ファイル保存用）
  */
 export function buildHtml(data, meta = {}) {
   resolveSrc = meta.resolveSrc || ((path) => path);
@@ -331,8 +332,9 @@ export function buildHtml(data, meta = {}) {
   ${tweetCard(f, 'focal')}
   ${section('表示されていた返信', data.replies, 'reply')}
   ${meta.hasScreenshot ? '<h2>取得時の画面キャプチャ</h2><div class="shot"><a href="screenshot.png" target="_blank"><img src="screenshot.png" alt="画面キャプチャ"></a></div>' : ''}
-  ${meta.jsonSha256 ? `<h2>改ざん検知用ハッシュ</h2><div class="hash">post.json の SHA-256: ${escapeHtml(meta.jsonSha256)}</div>` : ''}
+  ${meta.jsonSha256 ? `<h2>改ざん検知用ハッシュ</h2><div class="hash">${meta.embedJson ? '埋め込みデータ（id="xsave-data"）' : 'post.json'} の SHA-256: ${escapeHtml(meta.jsonSha256)}</div>` : ''}
 </div>
+${meta.embedJson ? `<script type="application/json" id="xsave-data">${String(meta.embedJson).replace(/</g, '\\u003c')}</script>` : ''}
 </body>
 </html>`;
 }

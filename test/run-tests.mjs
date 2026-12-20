@@ -111,3 +111,14 @@ assert.ok(!artHtml.includes('javascript:'), '危険なリンクは出力しな�
 assert.ok(artHtml.includes('表示 1,600,159'));
 writeFileSync(new URL('./article-sample.html', import.meta.url), artHtml);
 console.log('OK: 記事ポストの変換と魚拓HTML');
+
+// --- 1つのHTML形式（動画の埋め込みとデータ埋め込み） ---
+const one = buildHtml(data, {
+  resolveSrc: (p) => (p.endsWith('.mp4') ? 'data:video/mp4;base64,BBB' : p),
+  embedJson: JSON.stringify({ a: '</script><b>' }),
+  jsonSha256: 'x',
+});
+assert.ok(one.includes('src="data:video/mp4;base64,BBB"'), '動画も埋め込める');
+assert.ok(one.includes('<script type="application/json" id="xsave-data">{"a":"\\u003c/script>\\u003cb>"}</script>'), 'データ埋め込み時に終了タグを無害化');
+assert.ok(one.includes('埋め込みデータ'));
+console.log('OK: 1つのHTML形式');
