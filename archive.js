@@ -119,12 +119,106 @@ function num(n) {
 // 画像パス -> 実際に HTML に書く src を返す関数（既定はそのまま。Web版は data URL に差し替える）
 let resolveSrc = (path) => path;
 
+/**
+ * 記事の 1 段落（ブロック）内の文字装飾（太字・斜体・リンク）を HTML にする
+ * 位置情報は UTF-16 単位（JavaScript の文字列添字と同じ）
+ */
+function renderInline(block) {
+  const text = block.text || '';
+  const n = text.length;
+  if (!n) return '';
+  const bold = new Uint8Array(n);
+  const italic = new Uint8Array(n);
+  const link = new Array(n).fill(null);
+  for (const st of block.styles || []) {
+    for (let i = st.offset; i < Math.min(n, st.offset + st.length); i++) {
+      if (/^bold$/i.test(st.style)) bold[i] = 1;
+      if (/^italic$/i.test(st.style)) italic[i] = 1;
+    }
+  }
+  for (const l of block.links || []) {
+    if (!/^https?:\/\//.test(l.url)) continue; // http/https 以外のリンクは無視
+    for (let i = l.offset; i < Math.min(n, l.offset + l.length); i++) link[i] = l.url;
+  }
+  // 装飾が同じ文字の連続ごとにまとめて出力
+  let html = '';
+  let i = 0;
+  while (i < n) {
+    let j = i + 1;
+    while (j < n && bold[j] === bold[i] && italic[j] === italic[i] && link[j] === link[i]) j++;
+    let seg = escapeHtml(text.slice(i, j)).replace(/\n/g, '<br>');
+    if (bold[i]) seg = `<strong>${seg}</strong>`;
+    if (italic[i]) seg = `<em>${seg}</em>`;
+    if (link[i]) seg = `<a href="${escapeHtml(link[i])}" target="_blank" rel="noopener noreferrer">${seg}</a>`;
+    html += seg;
+    i = j;
+  }
+  return html;
+}
+
+/** 記事内の画像 1 枚の HTML */
+function articleImage(t, idx) {
+  const m = t.media?.[(t.article.mediaOffset || 0) + idx];
+  if (!m) return '';
+  const href = m.localPath || m.url;
+  return `<figure><a href="${escapeHtml(href)}" target="_blank"><img src="${escapeHtml(resolveSrc(href))}" alt=""></a></figure>`;
+}
+
+/** 記事本文（見出し・段落・引用・箇条書き・画像）の HTML */
+function renderArticleBody(t) {
+  const tags = { 'header-one': 'h2', 'header-two': 'h3', 'header-three': 'h4', blockquote: 'blockquote', 'code-block': 'pre' };
+  const listTags = { 'unordered-list-item': 'ul', 'ordered-list-item': 'ol' };
+  let html = '';
+  let openList = null; // 開いている箇条書きのタグ
+  for (const b of t.article.blocks || []) {
+    const lt = listTags[b.type];
+    if (openList && lt !== openList) { html += `</${openList}>`; openList = null; }
+    if (lt) {
+      if (!openList) { html += `<${lt}>`; openList = lt; }
+      html += `<li>${renderInline(b)}</li>`;
+    } else if (b.type === 'atomic') {
+      html += (b.images || []).map((idx) => articleImage(t, idx)).join('');
+    } else if (tags[b.type]) {
+      html += `<${tags[b.type]}>${renderInline(b)}</${tags[b.type]}>`;
+    } else if (b.text && b.text.trim()) {
+      html += `<p>${renderInline(b)}</p>`;
+    }
+  }
+  if (openList) html += `</${openList}>`;
+  return html;
+}
+
+/** 記事ポスト 1 件分の HTML（X の記事画面に近い並び: カバー → タイトル → 投稿者 → 反応数 → 本文） */
+function articleCard(t, role) {
+  const a = t.author || {};
+  const art = t.article;
+  const avatar = a.avatarPath ? `<img class="avatar" src="${escapeHtml(resolveSrc(a.avatarPath))}" alt="">` : '<div class="avatar"></div>';
+  const s = t.stats || {};
+  return `
+<article class="tweet article ${role}">
+  ${art.coverIndex != null ? `<div class="cover">${articleImage(t, art.coverIndex)}</div>` : ''}
+  <h1 class="art-title">${escapeHtml(art.title)}</h1>
+  <header>
+    ${avatar}
+    <div><div class="name">${escapeHtml(a.name)}</div><div class="handle">@${escapeHtml(a.screenName)} ・ ${escapeHtml(formatJst(t.createdAt))}</div></div>
+  </header>
+  <div class="stats">返信 ${num(s.replies)} ・ リポスト ${num(s.reposts)} ・ 引用 ${num(s.quotes)} ・ いいね ${num(s.likes)} ・ ブックマーク ${num(s.bookmarks)} ・ 表示 ${num(s.views)}</div>
+  ${t.text ? `<div class="text">${linkify(escapeHtml(t.text))}</div>` : ''}
+  <div class="art-body">${renderArticleBody(t)}</div>
+  <footer>
+    <a href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer">元のポストを開く</a>
+    <span class="pid">ID: ${escapeHtml(t.id)}</span>
+  </footer>
+</article>`;
+}
+
 /** ポスト 1 件分の HTML を生成 */
 function tweetCard(t, role) {
   if (!t) return '';
+  if (t.article && Array.isArray(t.article.blocks)) return articleCard(t, role);
   const a = t.author || {};
   const avatar = a.avatarPath ? `<img class="avatar" src="${escapeHtml(resolveSrc(a.avatarPath))}" alt="">` : '<div class="avatar"></div>';
-  const media = (t.media || []).map((m) => {
+  const media = (t.media || []).filter((m) => !m.inArticle).map((m) => {
     if (m.type === 'photo') {
       const href = m.localPath || m.url;
       return `<a href="${escapeHtml(href)}" target="_blank"><img src="${escapeHtml(resolveSrc(href))}" alt="${escapeHtml(m.alt)}"></a>`;
@@ -149,7 +243,7 @@ function tweetCard(t, role) {
   </header>
   ${t.inReplyToScreenName ? `<div class="reply-to">返信先: @${escapeHtml(t.inReplyToScreenName)}</div>` : ''}
   <div class="text" lang="${escapeHtml(t.lang)}">${linkify(escapeHtml(t.text))}</div>
-  ${media ? `<div class="media n${Math.min((t.media || []).length, 4)}">${media}</div>` : ''}
+  ${media ? `<div class="media n${Math.min((t.media || []).filter((m) => !m.inArticle).length, 4)}">${media}</div>` : ''}
   ${t.quoted ? `<div class="quoted-wrap">${tweetCard(t.quoted, 'quoted')}</div>` : ''}
   <footer>
     <a href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(formatJst(t.createdAt))}</a>
@@ -205,6 +299,20 @@ export function buildHtml(data, meta = {}) {
   .stats { border-top:1px solid #eff3f4; margin-top:8px; padding-top:8px; }
   .shot img { width:100%; border:1px solid #e1e8ed; border-radius:8px; }
   .hash { font-family:Consolas, monospace; font-size:11px; color:#536471; word-break:break-all; }
+  .tweet.article { padding:0 0 16px; overflow:hidden; }
+  .tweet.article > *:not(.cover) { margin-left:20px; margin-right:20px; }
+  .cover img { width:100%; display:block; }
+  .art-title { font-size:26px; line-height:1.4; margin:20px 20px 14px; }
+  .tweet.article header { margin-bottom:8px; }
+  .art-body { font-size:16px; line-height:1.9; margin-top:16px; }
+  .art-body p { margin:0 0 1.1em; }
+  .art-body h2 { font-size:22px; margin:1.6em 0 .6em; }
+  .art-body h3 { font-size:18px; margin:1.4em 0 .5em; }
+  .art-body h4 { font-size:16px; margin:1.2em 0 .4em; }
+  .art-body blockquote { margin:0 0 1.1em; padding:4px 0 4px 14px; border-left:4px solid #cfd9de; color:#333; }
+  .art-body figure { margin:1em 0; }
+  .art-body figure img { width:100%; border-radius:8px; display:block; }
+  .art-body a { color:#1d9bf0; }
   .warn { background:#fff4e5; border:1px solid #ffc46b; border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:12px; }
 </style>
 </head>

@@ -59,3 +59,55 @@ const zip = createZip([
 ]);
 writeFileSync(new URL('./out.zip', import.meta.url), Buffer.from(await zip.arrayBuffer()));
 console.log('OK: ZIP作成（test/out.zip）');
+
+// --- X の記事（長文記事ポスト）---
+const articleApi = {
+  code: 200,
+  status: {
+    id: '300', url: 'https://x.com/w/status/300', text: 'https://x.com/i/article/999', created_timestamp: 1797649445,
+    likes: 598, reposts: 69, replies: 0, views: 1600159, bookmarks: 1386,
+    author: { screen_name: 'w', name: '筆者' }, media: {},
+    article: {
+      id: '999', title: '記事のタイトル', preview_text: '冒頭',
+      cover_media: { media_id: '1', media_info: { original_img_url: 'https://pbs.twimg.com/media/COVER.jpg' } },
+      media_entities: [{ media_id: '2', media_info: { original_img_url: 'https://pbs.twimg.com/media/IMG2.jpg' } }],
+      content: {
+        entityMap: [
+          { key: '0', value: { type: 'MEDIA', data: { mediaItems: [{ mediaId: '2' }] } } },
+          { key: '1', value: { type: 'LINK', data: { url: 'https://example.com/a' } } },
+          { key: '2', value: { type: 'LINK', data: { url: 'javascript:alert(1)' } } },
+        ],
+        blocks: [
+          { type: 'unstyled', text: '先に結論を書きます。相手が動かない<b>。', inlineStyleRanges: [{ offset: 10, length: 7, style: 'Bold' }], entityRanges: [] },
+          { type: 'header-one', text: '1｜見出し', inlineStyleRanges: [], entityRanges: [] },
+          { type: 'atomic', text: ' ', inlineStyleRanges: [], entityRanges: [{ key: 0, offset: 0, length: 1 }] },
+          { type: 'blockquote', text: '引用文', inlineStyleRanges: [], entityRanges: [] },
+          { type: 'unordered-list-item', text: '項目A', inlineStyleRanges: [], entityRanges: [] },
+          { type: 'unordered-list-item', text: '項目B', inlineStyleRanges: [], entityRanges: [] },
+          { type: 'unstyled', text: 'リンクはこちら', inlineStyleRanges: [], entityRanges: [{ key: 1, offset: 0, length: 3 }] },
+          { type: 'unstyled', text: '危険リンク', inlineStyleRanges: [], entityRanges: [{ key: 2, offset: 0, length: 2 }] },
+          { type: 'unstyled', text: '', inlineStyleRanges: [], entityRanges: [] },
+        ],
+      },
+    },
+  },
+};
+const art = toArchiveData(articleApi);
+assert.equal(art.focal.text, '', '記事リンクだけの本文は空にする');
+assert.equal(art.focal.media.length, 2, 'カバー画像と記事内画像');
+assert.equal(art.focal.media[0].url, 'https://pbs.twimg.com/media/COVER.jpg?name=orig');
+const artPlan = planArchive(art);
+assert.ok(artPlan.jobs.some((j) => j.path === 'media/300_02.jpg'));
+const artHtml = buildHtml(art, {});
+assert.ok(artHtml.includes('<h1 class="art-title">記事のタイトル</h1>'));
+assert.ok(artHtml.includes('先に結論を書きます。<strong>相手が動かない</strong>&lt;b&gt;。'), '太字とエスケープ');
+assert.ok(artHtml.includes('<h2>1｜見出し</h2>'));
+assert.ok(artHtml.includes('src="media/300_02.jpg"'), '記事内画像が本文の位置に入る');
+assert.ok(artHtml.includes('src="media/300_01.jpg"'), 'カバー画像');
+assert.ok(artHtml.includes('<blockquote>引用文</blockquote>'));
+assert.ok(artHtml.includes('<ul><li>項目A</li><li>項目B</li></ul>'));
+assert.ok(artHtml.includes('<a href="https://example.com/a" target="_blank" rel="noopener noreferrer">リンク</a>はこちら'));
+assert.ok(!artHtml.includes('javascript:'), '危険なリンクは出力しない');
+assert.ok(artHtml.includes('表示 1,600,159'));
+writeFileSync(new URL('./article-sample.html', import.meta.url), artHtml);
+console.log('OK: 記事ポストの変換と魚拓HTML');
