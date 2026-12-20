@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Xsave <span>ポスト魚拓保存</span></h1>
+
+  <!-- 現在のタブの状態表示 -->
+  <div id="status" class="status">確認中...</div>
+
+  <!-- 保存オプション -->
+  <label><input type="checkbox" id="optScreenshot" checked> 画面キャプチャも保存する</label>
+  <label><input type="checkbox" id="optReplies"> 表示中の返信も一緒に保存する</label>
+
+  <button id="saveBtn" disabled>このポストを保存</button>
+  <div id="result" class="result"></div>
+
+  <!-- 保存履歴 -->
+  <h2>最近の保存</h2>
+  <ul id="history"><li class="empty">まだありません</li></ul>
+
+  <p class="hint">保存先: ダウンロードフォルダ内の「Xsave」フォルダ<br>ショートカット: Alt + Shift + S</p>
+  <script src="popup.js"></script>
+</body>
+</html>

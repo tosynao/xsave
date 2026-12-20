@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "Xsave - Xポスト魚拓保存",
+  "version": "1.0.0",
+  "description": "Xで表示中のポストのテキスト・画像・動画を、魚拓のようにローカルへ保存します。",
+  "permissions": ["downloads", "activeTab", "contextMenus", "storage"],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://pbs.twimg.com/*",
+    "https://video.twimg.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["src/inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Xsave: このポストを魚拓保存",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "commands": {
+    "save-post": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "表示中のポストを魚拓保存する"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{"data":{"threaded_conversation_with_injections_v2":{"instructions":[{"type":"TimelineAddEntries","entries":[
+{"entryId":"tweet-1900000000000000001","content":{"itemContent":{"tweet_results":{"result":{
+ "__typename":"Tweet","rest_id":"1900000000000000001",
+ "core":{"user_results":{"result":{"__typename":"User","is_blue_verified":true,
+   "core":{"screen_name":"sample_user","name":"サンプル太郎"},
+   "avatar":{"image_url":"https://pbs.twimg.com/profile_images/1/abc_normal.jpg"}}}},
+ "views":{"count":"12345"},
+ "legacy":{"full_text":"テスト投稿です &amp; <b>タグ</b> https://t.co/link1 https://t.co/media1",
+   "created_at":"Fri Dec 19 03:04:05 +0000 2026","lang":"ja","conversation_id_str":"1900000000000000001",
+   "reply_count":1,"retweet_count":2,"quote_count":3,"favorite_count":4,"bookmark_count":5,
+   "entities":{"urls":[{"url":"https://t.co/link1","expanded_url":"https://example.com/page?a=1&b=2"}]},
+   "extended_entities":{"media":[
+     {"type":"photo","url":"https://t.co/media1","media_url_https":"https://pbs.twimg.com/media/PHOTO1.jpg","ext_alt_text":"代替テキスト","original_info":{"width":1200,"height":800}},
+     {"type":"video","url":"https://t.co/media1","media_url_https":"https://pbs.twimg.com/ext_tw_video_thumb/9/pu/img/THUMB.jpg",
+      "video_info":{"duration_millis":15000,"variants":[
+        {"content_type":"application/x-mpegURL","url":"https://video.twimg.com/x.m3u8"},
+        {"content_type":"video/mp4","bitrate":256000,"url":"https://video.twimg.com/low.mp4"},
+        {"content_type":"video/mp4","bitrate":2176000,"url":"https://video.twimg.com/high.mp4?tag=12"}]}}]}},
+ "quoted_status_result":{"result":{"__typename":"TweetWithVisibilityResults","tweet":{
+   "rest_id":"1800000000000000009",
+   "core":{"user_results":{"result":{"legacy":{"screen_name":"old_style","name":"旧形式ユーザー","profile_image_url_https":"https://pbs.twimg.com/profile_images/2/def_normal.png"}}}},
+   "legacy":{"full_text":"引用元のポスト","created_at":"Mon Jan 01 00:00:00 +0000 2026","entities":{}}}}}
+}}}}},
+{"entryId":"conversationthread-1","content":{"items":[{"item":{"itemContent":{"tweet_results":{"result":{
+ "__typename":"Tweet","rest_id":"1900000000000000002",
+ "core":{"user_results":{"result":{"core":{"screen_name":"replier","name":"返信者"}}}},
+ "note_tweet":{"note_tweet_results":{"result":{"text":"長文の返信です。https://t.co/x","entity_set":{"urls":[{"url":"https://t.co/x","expanded_url":"https://example.org"}]}}}},
+ "legacy":{"full_text":"長文の返信で…","created_at":"Fri Dec 19 04:00:00 +0000 2026","in_reply_to_status_id_str":"1900000000000000001","in_reply_to_screen_name":"sample_user","entities":{}}
+}}}}}]}}
+]}]}}}
