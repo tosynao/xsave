@@ -1,0 +1,48 @@
+# =============================================================================
+# CI: プルリクエストと main への push で実行する
+#   Web 版と拡張機能版のテスト、版番号と共通部品の確認
+# =============================================================================
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 同じブランチで新しい実行が始まったら古い実行を止める
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: テストと約束の確認
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # 比較元のブランチとの差分を見るため、履歴をすべて取得する
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Web 版のテスト
+        run: node test/run-tests.mjs
+
+      - name: 拡張機能版のテスト
+        run: node extension/test/run-tests.mjs
+
+      # PR では main との差分も見て、版番号の上げ忘れを確かめる
+      - name: 版番号と共通部品の確認
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node test/check-consistency.mjs "origin/${{ github.base_ref }}"
+          else
+            node test/check-consistency.mjs
+          fi

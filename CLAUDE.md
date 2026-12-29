@@ -45,9 +45,11 @@ Xsave（X のポストを保存するツール）で作業するときの決ま�
 node test/run-tests.mjs             # Web 版
 node extension/test/run-tests.mjs   # 拡張機能版
 diff archive.js extension/src/archive.js   # 共通部品の一致（Windows の PowerShell では git diff --no-index）
+node test/check-consistency.mjs main   # 版番号と共通部品の確認（main との差分で上げ忘れも見る）
 ```
 
 - テストが作るファイル（`test/out.zip` など）は git に入れない
+- PR では GitHub Actions（`.github/workflows/ci.yml`）が上の3つを実行する。失敗したままマージしない
 
 ## 過去の問題から決めた確認事項
 
